@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>NoahWorld 💎 — Caça às Esmeraldas</title>
+<style>
+  :root {
+    --teal: #22d3c5;
+    --green: #35e06a;
+    --gold: #ffd23f;
+    --deep: #05141a;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-user-select: none; user-select: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #02090c; font-family: "Baloo 2", "Trebuchet MS", system-ui, sans-serif; }
+  #stage { position: fixed; inset: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  video { display: none; }
+
+  /* ---------- Overlay UI (HTML on top of canvas) ---------- */
+  .overlay {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    color: #eafcff; z-index: 5; pointer-events: none;
+  }
+  .hidden { display: none !important; }
+
+  .title {
+    font-size: clamp(48px, 11vw, 150px); font-weight: 800; letter-spacing: 2px;
+    background: linear-gradient(180deg, #b9ffec 0%, var(--green) 45%, #12b36a 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 6px 0 rgba(0,0,0,.35)) drop-shadow(0 0 30px rgba(53,224,106,.6));
+    line-height: .95;
+  }
+  .subtitle { font-size: clamp(16px, 2.4vw, 26px); color: #bff7ff; margin-top: 6px; text-shadow: 0 2px 8px #000; }
+
+  .panel {
+    pointer-events: auto;
+    background: rgba(4, 26, 33, .62); backdrop-filter: blur(6px);
+    border: 2px solid rgba(53,224,106,.35); border-radius: 26px;
+    padding: 26px 30px; margin-top: 22px; max-width: min(92vw, 760px);
+    box-shadow: 0 20px 60px rgba(0,0,0,.5), inset 0 0 40px rgba(34,211,197,.08);
+  }
+  .row { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+
+  .card {
+    position: relative; width: 190px; min-height: 150px; border-radius: 20px;
+    background: linear-gradient(160deg, rgba(30,70,80,.75), rgba(8,30,36,.85));
+    border: 3px solid rgba(120,240,220,.25); overflow: hidden;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    transition: transform .12s, border-color .12s, box-shadow .12s;
+  }
+  .card.sel { transform: scale(1.05); border-color: var(--gold); box-shadow: 0 0 0 3px rgba(255,210,63,.35), 0 14px 40px rgba(0,0,0,.5); }
+  .card .emoji { font-size: 46px; }
+  .card .big { font-size: 34px; font-weight: 800; color: var(--gold); }
+  .card .lbl { font-size: 18px; color: #dffcff; font-weight: 700; }
+  .card .sub { font-size: 13px; color: #9fe6dd; }
+  .dwell { position: absolute; left: 0; bottom: 0; height: 7px; width: 0%; background: linear-gradient(90deg, var(--green), var(--gold)); box-shadow: 0 0 12px var(--green); }
+
+  .btn {
+    position: relative; pointer-events: auto; overflow: hidden;
+    font-size: clamp(22px, 3.2vw, 34px); font-weight: 800; color: #04231b;
+    padding: 18px 46px; border: none; border-radius: 999px; cursor: pointer;
+    background: linear-gradient(180deg, #7bffb0, var(--green));
+    box-shadow: 0 10px 0 #0f9e50, 0 16px 30px rgba(0,0,0,.4);
+    transition: transform .1s;
+  }
+  .btn.sel { transform: translateY(3px) scale(1.03); box-shadow: 0 6px 0 #0f9e50, 0 10px 22px rgba(0,0,0,.4); }
+  .btn .dwell { height: 9px; }
+  .btn.small { font-size: clamp(16px,2.2vw,22px); padding: 12px 28px; }
+
+  .hint { font-size: clamp(14px, 2vw, 20px); color: #cfeef0; margin-top: 16px; text-shadow: 0 2px 6px #000; max-width: 700px; }
+  .hand-emoji { display: inline-block; animation: wave 1.4s infinite; }
+  @keyframes wave { 0%,100%{transform: rotate(0)} 25%{transform: rotate(18deg)} 75%{transform: rotate(-12deg)} }
+
+  /* Countdown */
+  #countNum { font-size: clamp(120px, 30vw, 380px); font-weight: 900; color: #fff;
+    filter: drop-shadow(0 0 40px var(--green)); animation: pop .9s ease-out; }
+  @keyframes pop { 0%{transform: scale(.2); opacity:0} 40%{transform: scale(1.15); opacity:1} 100%{transform: scale(1)} }
+
+  /* Gallery */
+  #gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px;
+    max-width: min(94vw, 900px); max-height: 46vh; overflow-y: auto; padding: 6px; margin-top: 14px; }
+  #gallery img { width: 100%; border-radius: 14px; border: 3px solid rgba(255,255,255,.7);
+    box-shadow: 0 8px 24px rgba(0,0,0,.5); transform: rotate(var(--r, 0deg)); }
+  #gallery a { pointer-events: auto; }
+
+  .loader { width: 70px; height: 70px; border: 8px solid rgba(255,255,255,.15);
+    border-top-color: var(--green); border-radius: 50%; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg) } }
+
+  .badge { display:inline-flex; align-items:center; gap:8px; background: rgba(255,210,63,.18);
+    border:2px solid rgba(255,210,63,.5); color: var(--gold); font-weight:800; border-radius: 999px; padding: 8px 18px; font-size: clamp(20px,3vw,30px); }
+  .err { color: #ffb4b4; font-weight: 700; }
+  .miniCam { position:absolute; top:14px; left:14px; width: 96px; height: 96px; border-radius: 50%;
+    overflow: hidden; border: 3px solid rgba(120,240,220,.6); box-shadow: 0 6px 20px rgba(0,0,0,.5); z-index: 6; display:none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game"></canvas>
+  <video id="cam" playsinline muted></video>
+
+  <!-- LOADING -->
+  <div id="scrLoad" class="overlay">
+    <div class="title">NoahWorld</div>
+    <div class="subtitle">Caça às Esmeraldas 💎</div>
+    <div class="panel" style="display:flex;flex-direction:column;align-items:center;gap:16px;">
+      <div class="loader"></div>
+      <div id="loadMsg" class="hint">Preparando a caverna mágica…</div>
+    </div>
+  </div>
+
+  <!-- PERMISSION / ERROR -->
+  <div id="scrPerm" class="overlay hidden">
+    <div class="title">NoahWorld</div>
+    <div class="subtitle">Caça às Esmeraldas 💎</div>
+    <div class="panel">
+      <div id="permMsg" class="hint" style="margin-top:0;">
+        Para brincar, o Noah precisa aparecer na câmera! 📷<br/>
+        Clique no botão e permita o uso da webcam.
+      </div>
+      <div class="row" style="margin-top:20px;">
+        <button id="btnPerm" class="btn">Ligar a câmera 🎥</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MENU -->
+  <div id="scrMenu" class="overlay hidden">
+    <div class="title">NoahWorld</div>
+    <div class="subtitle">Estica a mãozinha e pega as esmeraldas! 💎</div>
+    <div class="panel">
+      <div class="lbl" style="font-size:22px;color:#dffcff;font-weight:800;">Quanto tempo vamos brincar?</div>
+      <div class="row" id="durRow" style="margin-top:16px;">
+        <div class="card" data-dur="60"><div class="emoji">🐣</div><div class="big">1 min</div><div class="lbl">Rapidinho</div><div class="sub">pra esquentar</div><div class="dwell"></div></div>
+        <div class="card sel" data-dur="120"><div class="emoji">🚗</div><div class="big">2 min</div><div class="lbl">Aventura</div><div class="sub">o preferido</div><div class="dwell"></div></div>
+        <div class="card" data-dur="180"><div class="emoji">🏆</div><div class="big">3 min</div><div class="lbl">Explorador</div><div class="sub">pra campeões</div><div class="dwell"></div></div>
+      </div>
+      <div class="row" style="margin-top:22px;">
+        <button id="btnStart" class="btn">Começar! <span class="hand-emoji">🖐️</span><div class="dwell"></div></button>
+      </div>
+      <div class="hint">Dica: passe a mãozinha em cima de um botão e <b>segure</b> até a barrinha encher. ✨</div>
+    </div>
+  </div>
+
+  <!-- COUNTDOWN -->
+  <div id="scrCount" class="overlay hidden">
+    <div id="countMsg" class="subtitle">Prepara, Noah! Fica de pé no meio 🧍</div>
+    <div id="countNum">3</div>
+  </div>
+
+  <!-- GAMEOVER / GALLERY -->
+  <div id="scrOver" class="overlay hidden">
+    <div class="title" style="font-size:clamp(40px,8vw,96px)">Muito bem! 🎉</div>
+    <div class="badge">💎 <span id="finalScore">0</span> esmeraldas</div>
+    <div id="finalMsg" class="subtitle" style="margin-top:8px"></div>
+    <div class="panel" style="padding:16px 18px;">
+      <div class="lbl" style="color:#dffcff;font-weight:800;font-size:20px;">📸 Sua galeria de aventuras</div>
+      <div id="gallery"></div>
+      <div class="row" style="margin-top:16px;">
+        <button id="btnAgain" class="btn">Jogar de novo 🔁<div class="dwell"></div></button>
+        <button id="btnSaveAll" class="btn small" style="background:linear-gradient(180deg,#ffe58a,var(--gold));box-shadow:0 10px 0 #c99a12,0 16px 30px rgba(0,0,0,.4);color:#3a2b00">Salvar fotos 💾</button>
+      </div>
+      <div class="hint">Clique numa foto pra salvar ela sozinha. 💚</div>
+    </div>
+  </div>
+
+  <div id="miniCam" class="miniCam"></div>
+</div>
+
+<script type="module">
+/* ============================================================================
+   NoahWorld 💎 — jogo de movimento estilo Kinect para o Noah (4 anos)
+   Rastreamento corporal com MediaPipe Pose. Tudo em um arquivo só.
+   ========================================================================== */
+
+// MediaPipe é carregado dinamicamente (dentro de initPose) para tratar falha de rede.
+let FilesetResolver = null, PoseLandmarker = null;
+const MEDIAPIPE_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+const WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
+
+// Modo demonstração: roda sem webcam (movimentos automáticos) — ?demo=1
+const DEMO = new URLSearchParams(location.search).has("demo");
+
+// ----------------------------- Config / tuning -----------------------------
+const CFG = {
+  missLimit: 4,            // quantas esmeraldas perdidas antes de voltar à velocidade inicial
+  baseSpeed: 0.16,         // velocidade inicial do carrinho (avanço z por segundo)
+  speedGain: 0.014,        // quanto a velocidade cresce por segundo
+  maxSpeed: 0.62,
+  spawnEveryBase: 1.15,    // segundos entre esmeraldas (na vel. base)
+  collectRadius: 0.085,    // raio de coleta (fração da tela) da mãozinha
+  dwellTime: 1.15,         // segundos segurando o gesto para selecionar
+  photoCount: 6,           // fotos tiradas durante a partida
+  obstacleFirst: 12,       // só começam obstáculos depois de X s (deixa aquecer)
+  obstacleEvery: 9,        // média de segundos entre obstáculos
+  smoothing: 0.5,          // suavização dos landmarks (0=nada,1=congela)
+};
+
+// ----------------------------- Canvas / DOM ---------------------------------
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const video = document.getElementById("cam");
+let W = 0, H = 0, DPR = Math.min(2, window.devicePixelRatio || 1);
+function resize() {
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = W * DPR; canvas.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener("resize", resize); resize();
+
+const $ = id => document.getElementById(id);
+const screens = {
+  load: $("scrLoad"), perm: $("scrPerm"), menu: $("scrMenu"),
+  count: $("scrCount"), over: $("scrOver")
+};
+function showScreen(name) {
+  for (const k in screens) screens[k].classList.toggle("hidden", k !== name);
+}
+
+// ----------------------------- Audio (WebAudio) -----------------------------
+let AC = null;
+function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){} } return AC; }
+function beep(freq, dur = 0.12, type = "sine", vol = 0.25, slideTo = null) {
+  const ac = audio(); if (!ac) return;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.value = freq;
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, ac.currentTime + dur);
+  g.gain.setValueAtTime(vol, ac.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+  o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + dur);
+}
+const sfx = {
+  collect() { beep(660, 0.09, "triangle", 0.3); beep(990, 0.12, "triangle", 0.25, 1320); },
+  miss()    { beep(200, 0.22, "sawtooth", 0.18, 90); },
+  levelup() { [523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,0.14,"square",0.22),i*70)); },
+  duck()    { beep(300, 0.16, "sine", 0.22, 160); },
+  jump()    { beep(400, 0.16, "sine", 0.22, 900); },
+  shutter() { beep(1400, 0.04, "square", 0.3); beep(900, 0.05, "square", 0.2); },
+  count()   { beep(700, 0.14, "sine", 0.25); },
+  go()      { beep(880, 0.3, "triangle", 0.3, 1320); },
+  win()     { [523,659,784,1047,1319].forEach((f,i)=>setTimeout(()=>beep(f,0.22,"triangle",0.25),i*130)); },
+};
+
+// ----------------------------- Pose tracking --------------------------------
+let poseLandmarker = null;
+let lastLandmarks = null;      // suavizados, coords do modelo (não espelhados)
+let baselineShoulderY = null;  // calibração (em pé)
+let lastVideoTime = -1;
+
+async function initPose(onProgress) {
+  if (DEMO) { onProgress("Modo demonstração 🎬"); return; }
+  onProgress("Carregando o cérebro mágico… 🧠");
+  const mod = await import(/* @vite-ignore */ MEDIAPIPE_URL);
+  FilesetResolver = mod.FilesetResolver; PoseLandmarker = mod.PoseLandmarker;
+  const vision = await FilesetResolver.forVisionTasks(WASM_URL);
+  onProgress("Ensinando a caverna a te enxergar… 👀");
+  poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
+    baseOptions: {
+      modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+      delegate: "GPU"
+    },
+    runningMode: "VIDEO",
+    numPoses: 1,
+    minPoseDetectionConfidence: 0.5,
+    minPosePresenceConfidence: 0.5,
+    minTrackingConfidence: 0.5,
+  });
+}
+
+async function startCamera() {
+  const stream = await navigator.mediaDevices.getUserMedia({
+    video: { facingMode: "user", width: { ideal: 960 }, height: { ideal: 720 } },
+    audio: false
+  });
+  video.srcObject = stream;
+  await video.play();
+  await new Promise(res => {
+    if (video.videoWidth) return res();
+    video.onloadedmetadata = () => res();
+  });
+}
+
+// Gera uma pose sintética (modo demo) para testar/pré-visualizar sem webcam
+let demoT = 0;
+function demoPose() {
+  demoT += 0.016;
+  const mk = (x, y) => ({ x, y, z: 0, visibility: 1 });
+  const cx = 0.5, sw = 0.13;
+  // mãos varrem as laterais em ritmos diferentes (pega esmeraldas dos dois lados)
+  const lwx = 0.5 + 0.30 * Math.sin(demoT * 1.3);
+  const rwx = 0.5 - 0.30 * Math.sin(demoT * 1.0 + 1);
+  const bob = 0.02 * Math.sin(demoT * 2);
+  lastLandmarks = [];
+  for (let i = 0; i < 33; i++) lastLandmarks[i] = mk(0.5, 0.5);
+  lastLandmarks[LM.nose] = mk(cx, 0.28 + bob);
+  lastLandmarks[LM.lShoulder] = mk(cx - sw, 0.42 + bob);
+  lastLandmarks[LM.rShoulder] = mk(cx + sw, 0.42 + bob);
+  lastLandmarks[LM.lElbow] = mk(cx - sw - 0.06, 0.52);
+  lastLandmarks[LM.rElbow] = mk(cx + sw + 0.06, 0.52);
+  lastLandmarks[LM.lWrist] = mk(lwx, 0.40 + 0.05 * Math.cos(demoT * 1.3));
+  lastLandmarks[LM.rWrist] = mk(rwx, 0.40 + 0.05 * Math.cos(demoT));
+  lastLandmarks[LM.lHip] = mk(cx - 0.09, 0.70);
+  lastLandmarks[LM.rHip] = mk(cx + 0.09, 0.70);
+}
+
+// Roda a detecção de pose no frame atual (suavizado)
+function detectPose() {
+  if (DEMO) { demoPose(); return; }
+  if (!poseLandmarker || !video.videoWidth) return;
+  const t = performance.now();
+  if (video.currentTime === lastVideoTime) return;
+  lastVideoTime = video.currentTime;
+  let res;
+  try { res = poseLandmarker.detectForVideo(video, t); } catch (e) { return; }
+  const lm = res.landmarks && res.landmarks[0];
+  if (!lm) { lastLandmarks = null; return; }
+  if (!lastLandmarks) { lastLandmarks = lm.map(p => ({ ...p })); return; }
+  const s = CFG.smoothing;
+  for (let i = 0; i < lm.length; i++) {
+    lastLandmarks[i].x = lastLandmarks[i].x * s + lm[i].x * (1 - s);
+    lastLandmarks[i].y = lastLandmarks[i].y * s + lm[i].y * (1 - s);
+    lastLandmarks[i].visibility = lm[i].visibility;
+  }
+}
+
+// ----------------------- Coordenadas: vídeo -> tela --------------------------
+// Vídeo desenhado com "cover" + espelhado horizontalmente.
+function coverFit() {
+  const vw = video.videoWidth || 960, vh = video.videoHeight || 720;
+  const scale = Math.max(W / vw, H / vh);
+  const dw = vw * scale, dh = vh * scale;
+  return { dw, dh, ox: (W - dw) / 2, oy: (H - dh) / 2 };
+}
+// landmark normalizado (nx,ny) -> ponto na tela (espelhado)
+function toScreen(nx, ny) {
+  const f = coverFit();
+  return { x: f.ox + (1 - nx) * f.dw, y: f.oy + ny * f.dh };
+}
+const LM = { nose:0, lShoulder:11, rShoulder:12, lElbow:13, rElbow:14, lWrist:15, rWrist:16,
+             lHip:23, rHip:24, lIndex:19, rIndex:20 };
+
+function handScreen(which) {
+  if (!lastLandmarks) return null;
+  const w = lastLandmarks[which === "L" ? LM.lWrist : LM.rWrist];
+  if (!w || w.visibility < 0.3) return null;
+  return toScreen(w.x, w.y);
+}
+function getHands() {
+  const h = [];
+  const l = handScreen("L"), r = handScreen("R");
+  if (l) h.push(l); if (r) h.push(r);
+  return h;
+}
+
+// ----------------------------- Dwell selection ------------------------------
+// Segurar a mão sobre um alvo até a barrinha encher.
+const dwell = { id: null, t: 0 };
+function updateDwell(hoverId, dt, onComplete) {
+  if (hoverId && hoverId === dwell.id) {
+    dwell.t += dt;
+    if (dwell.t >= CFG.dwellTime) { dwell.t = 0; dwell.id = null; onComplete(hoverId); }
+  } else { dwell.id = hoverId; dwell.t = 0; }
+  return dwell.id ? Math.min(1, dwell.t / CFG.dwellTime) : 0;
+}
+function rectHasHand(el) {
+  const r = el.getBoundingClientRect();
+  for (const h of getHands())
+    if (h.x >= r.left && h.x <= r.right && h.y >= r.top && h.y <= r.bottom) return true;
+  return false;
+}
+
+// =============================================================================
+//  GAME STATE
+// =============================================================================
+const GAME = {
+  state: "load",
+  duration: 120,
+  timeLeft: 0,
+  score: 0,
+  missStreak: 0,
+  speed: CFG.baseSpeed,
+  spawnTimer: 0,
+  emeralds: [],
+  particles: [],
+  floaties: [],       // partículas de luz ambiente
+  obstacles: [],
+  nextObstacle: CFG.obstacleFirst,
+  photos: [],
+  photoTimer: 0,
+  photoInterval: 20,
+  flash: 0,
+  shake: 0,
+  banner: null,       // {text, t, color}
+  handTrail: [],
+};
+
+function resetGame() {
+  GAME.timeLeft = GAME.duration;
+  GAME.score = 0; GAME.missStreak = 0;
+  GAME.speed = CFG.baseSpeed;
+  GAME.spawnTimer = 0.6;
+  GAME.emeralds = []; GAME.particles = []; GAME.obstacles = [];
+  GAME.nextObstacle = CFG.obstacleFirst;
+  GAME.photos = []; GAME.photoTimer = 4;
+  GAME.photoInterval = Math.max(8, GAME.duration / CFG.photoCount);
+  GAME.flash = 0; GAME.shake = 0; GAME.banner = null; GAME.handTrail = [];
+}
+
+// ------------------------------- Emeralds -----------------------------------
+// z: 0 (longe, no fundo da caverna) -> 1 (perto, passou do alcance)
+// side: -1 esquerda, +1 direita. Sobe do centro e desliza pra parede crescendo.
+function spawnEmerald() {
+  const side = Math.random() < 0.5 ? -1 : 1;
+  GAME.emeralds.push({
+    side, z: 0,
+    yBand: 0.30 + Math.random() * 0.18,   // altura relativa onde aparece
+    hue: 130 + Math.random() * 25,
+    collected: false, missed: false,
+    wob: Math.random() * Math.PI * 2,
+  });
+}
+function emeraldScreen(e) {
+  // interpola do centro-fundo até a parede lateral, crescendo
+  const cx = W * 0.5, cy = H * (0.30);
+  const wallX = e.side < 0 ? W * 0.11 : W * 0.89;
+  const wallY = H * e.yBand + H * 0.18 * e.z;
+  const x = cx + (wallX - cx) * ease(e.z);
+  const y = cy + (wallY - cy) * ease(e.z) + Math.sin(e.wob + e.z * 6) * 6;
+  const size = (16 + 74 * e.z) * (0.9 + 0.1 * Math.sin(e.wob));
+  return { x, y, size };
+}
+const ease = t => t * t * (3 - 2 * t);
+
+// ------------------------------- Obstacles ----------------------------------
+// tipo "duck" (estalactite desce, precisa abaixar) ou "jump" (pedra, precisa pular)
+function spawnObstacle() {
+  const type = Math.random() < 0.5 ? "duck" : "jump";
+  GAME.obstacles.push({ type, z: 0, resolved: false, hit: false, warned: false });
+}
+
+// ------------------------------- Particles ----------------------------------
+function burst(x, y, color, n = 16) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, sp = 60 + Math.random() * 220;
+    GAME.particles.push({ x, y, vx: Math.cos(a)*sp, vy: Math.sin(a)*sp - 60,
+      life: 1, color, size: 3 + Math.random()*5 });
+  }
+}
+function initFloaties() {
+  GAME.floaties = [];
+  for (let i = 0; i < 40; i++)
+    GAME.floaties.push({ x: Math.random()*W, y: Math.random()*H,
+      r: 1 + Math.random()*3, sp: 6 + Math.random()*22, a: Math.random() });
+}
+initFloaties();
+
+// =============================================================================
+//  UPDATE
+// =============================================================================
+let lastT = performance.now();
+function tick(now) {
+  const dt = Math.min(0.05, (now - lastT) / 1000);
+  lastT = now;
+  detectPose();
+
+  if (GAME.state === "menu") updateMenu(dt);
+  else if (GAME.state === "count") updateCount(dt);
+  else if (GAME.state === "playing") updatePlaying(dt);
+  else if (GAME.state === "over") updateOver(dt);
+
+  render(dt);
+  requestAnimationFrame(tick);
+}
+
+// ---- MENU: seleção de duração + começar, por dwell ----
+let menuDur = 120;
+function updateMenu(dt) {
+  // atualiza cartões de duração
+  const cards = document.querySelectorAll("#durRow .card");
+  let hoverDur = null;
+  cards.forEach(c => { if (rectHasHand(c)) hoverDur = c.dataset.dur; });
+  const p = updateDwell(hoverDur ? "dur:"+hoverDur : null, dt, id => {
+    menuDur = parseInt(id.split(":")[1]); sfx.count();
+    cards.forEach(c => c.classList.toggle("sel", c.dataset.dur == menuDur));
+  });
+  cards.forEach(c => {
+    const active = ("dur:"+c.dataset.dur) === dwell.id;
+    c.querySelector(".dwell").style.width = active ? (p*100)+"%" : "0%";
+  });
+
+  // botão começar
+  const bs = $("btnStart");
+  const overStart = rectHasHand(bs);
+  const p2 = updateDwell(overStart ? "start" : (dwell.id && dwell.id.startsWith("dur")? dwell.id : null),
+                         overStart ? dt : 0, () => beginCountdown());
+  if (dwell.id === "start") bs.querySelector(".dwell").style.width = (p2*100)+"%";
+  else bs.querySelector(".dwell").style.width = "0%";
+  bs.classList.toggle("sel", overStart);
+}
+
+// ---- COUNTDOWN ----
+let countT = 0, countN = 3;
+function updateCount(dt) {
+  countT += dt;
+  // calibra baseline dos ombros durante a contagem
+  if (lastLandmarks) {
+    const ls = lastLandmarks[LM.lShoulder], rs = lastLandmarks[LM.rShoulder];
+    if (ls && rs) {
+      const sy = (ls.y + rs.y) / 2;
+      baselineShoulderY = baselineShoulderY == null ? sy : baselineShoulderY*0.9 + sy*0.1;
+    }
+  }
+  if (countT >= 1) {
+    countT = 0; countN--;
+    if (countN > 0) { $("countNum").textContent = countN; $("countNum").style.animation = "none"; void $("countNum").offsetWidth; $("countNum").style.animation = "pop .9s ease-out"; sfx.count(); }
+    else if (countN === 0) { $("countNum").textContent = "JÁ!"; sfx.go(); }
+    else { startPlaying(); }
+  }
+}
+
+// ---- PLAYING ----
+function updatePlaying(dt) {
+  GAME.timeLeft -= dt;
+  if (GAME.timeLeft <= 0) { GAME.timeLeft = 0; return endGame(); }
+
+  // velocidade sobe com o tempo
+  GAME.speed = Math.min(CFG.maxSpeed, GAME.speed + CFG.speedGain * dt);
+
+  // spawn de esmeraldas (mais rápido conforme a velocidade)
+  GAME.spawnTimer -= dt;
+  const spawnEvery = CFG.spawnEveryBase * (CFG.baseSpeed / GAME.speed);
+  if (GAME.spawnTimer <= 0) { spawnEmerald(); GAME.spawnTimer = spawnEvery * (0.7 + Math.random()*0.6); }
+
+  // hands trail
+  const hands = getHands();
+  GAME.handTrail.push(...hands.map(h => ({ x:h.x, y:h.y, life:1 })));
+  if (GAME.handTrail.length > 40) GAME.handTrail.splice(0, GAME.handTrail.length - 40);
+  for (const t of GAME.handTrail) t.life -= dt * 2.2;
+  GAME.handTrail = GAME.handTrail.filter(t => t.life > 0);
+
+  // move & checa esmeraldas
+  for (const e of GAME.emeralds) {
+    if (e.collected) continue;
+    e.z += GAME.speed * dt;
+    const s = emeraldScreen(e);
+    // alcançável entre z 0.5 e 1.0
+    if (e.z > 0.5 && e.z < 1.05) {
+      for (const h of hands) {
+        const d = Math.hypot(h.x - s.x, h.y - s.y);
+        if (d < CFG.collectRadius * H + s.size*0.5) { collect(e, s); break; }
+      }
+    }
+    if (e.z >= 1.08 && !e.collected && !e.missed) { e.missed = true; onMiss(); }
+  }
+  GAME.emeralds = GAME.emeralds.filter(e => e.z < 1.2);
+
+  // obstáculos
+  GAME.nextObstacle -= dt;
+  if (GAME.nextObstacle <= 0 && GAME.timeLeft > 3) {
+    spawnObstacle();
+    GAME.nextObstacle = CFG.obstacleEvery * (0.7 + Math.random()*0.7);
+  }
+  updateObstacles(dt, hands);
+
+  // partículas
+  updateParticles(dt);
+
+  // fotos automáticas
+  GAME.photoTimer -= dt;
+  if (GAME.photoTimer <= 0 && GAME.photos.length < CFG.photoCount) {
+    GAME.photoTimer = GAME.photoInterval;
+    takePhoto();
+  }
+
+  // banner / flash / shake decay
+  if (GAME.banner) { GAME.banner.t -= dt; if (GAME.banner.t <= 0) GAME.banner = null; }
+  GAME.flash = Math.max(0, GAME.flash - dt * 3);
+  GAME.shake = Math.max(0, GAME.shake - dt * 4);
+}
+
+function collect(e, s) {
+  e.collected = true;
+  GAME.score++;
+  GAME.missStreak = 0;
+  burst(s.x, s.y, `hsl(${e.hue},90%,60%)`, 20);
+  GAME.flash = 0.35;
+  sfx.collect();
+  if (GAME.score % 10 === 0) {
+    sfx.levelup();
+    setBanner("Uau! " + GAME.score + " esmeraldas! 🌟", "#ffd23f");
+  } else if (Math.random() < 0.25) {
+    setBanner(pick(["Boa, Noah! 💚","Isso!","Mandou bem!","Que rápido! ⚡","Show! ✨"]), "#7bffb0");
+  }
+}
+function onMiss() {
+  GAME.missStreak++;
+  sfx.miss();
+  if (GAME.missStreak >= CFG.missLimit) {
+    GAME.missStreak = 0;
+    GAME.speed = CFG.baseSpeed;
+    GAME.shake = 0.6;
+    setBanner("O carrinho freou! 🛑 Vamos de novo devagar…", "#ff9d6b");
+  }
+}
+function setBanner(text, color) { GAME.banner = { text, t: 1.6, color }; }
+const pick = arr => arr[Math.floor(Math.random()*arr.length)];
+
+function updateObstacles(dt, hands) {
+  // postura atual: agachado? pulando?
+  let ducking = false, jumping = false;
+  if (lastLandmarks && baselineShoulderY != null) {
+    const ls = lastLandmarks[LM.lShoulder], rs = lastLandmarks[LM.rShoulder];
+    if (ls && rs) {
+      const sy = (ls.y + rs.y) / 2;
+      const diff = sy - baselineShoulderY;   // >0 abaixou (y cresce pra baixo)
+      if (diff > 0.09) ducking = true;
+      if (diff < -0.07) jumping = true;
+    }
+  }
+  for (const o of GAME.obstacles) {
+    o.z += GAME.speed * dt * 0.9;
+    if (!o.warned && o.z > 0.25) { o.warned = true;
+      setBanner(o.type === "duck" ? "ABAIXA! 🦆" : "PULA! 🦘", o.type === "duck" ? "#7bd6ff" : "#ffd23f");
+      o.type === "duck" ? sfx.duck() : sfx.jump();
+    }
+    // janela de ação
+    if (o.z > 0.6 && o.z < 1.0 && !o.resolved) {
+      if ((o.type === "duck" && ducking) || (o.type === "jump" && jumping)) {
+        o.resolved = true; GAME.score += 2;
+        setBanner(o.type === "duck" ? "Desviou! 👏" : "Que pulo! 👏", "#7bffb0");
+        burst(W*0.5, H*0.5, "#7bffb0", 24);
+        sfx.collect();
+      }
+    }
+    if (o.z >= 1.0 && !o.resolved && !o.hit) {
+      o.hit = true; GAME.shake = 0.7; GAME.flash = 0.3;
+      setBanner("Ihhh! Quase! 😅", "#ff9d6b");
+      sfx.miss();
+    }
+  }
+  GAME.obstacles = GAME.obstacles.filter(o => o.z < 1.15);
+}
+
+function updateParticles(dt) {
+  for (const p of GAME.particles) {
+    p.x += p.vx*dt; p.y += p.vy*dt; p.vy += 420*dt; p.life -= dt*1.3;
+  }
+  GAME.particles = GAME.particles.filter(p => p.life > 0);
+}
+
+// ---- OVER ----
+function updateOver(dt) {
+  const b = $("btnAgain");
+  const over = rectHasHand(b);
+  const p = updateDwell(over ? "again" : null, dt, () => { showScreen("menu"); GAME.state = "menu"; });
+  b.querySelector(".dwell").style.width = over ? (p*100)+"%" : "0%";
+  b.classList.toggle("sel", over);
+}
+
+// =============================================================================
+//  PHOTOS
+// =============================================================================
+function takePhoto() {
+  sfx.shutter();
+  GAME.flash = 0.8;
+  // captura o canvas atual (já tem webcam + cena) num tamanho menor
+  const pw = 320, ph = Math.round(pw * H / W);
+  const c = document.createElement("canvas"); c.width = pw; c.height = ph;
+  const cx = c.getContext("2d");
+  cx.drawImage(canvas, 0, 0, pw, ph);
+  // moldura
+  cx.strokeStyle = "rgba(255,255,255,.85)"; cx.lineWidth = 6; cx.strokeRect(3,3,pw-6,ph-6);
+  cx.fillStyle = "rgba(0,0,0,.45)"; cx.fillRect(0, ph-26, pw, 26);
+  cx.fillStyle = "#7bffb0"; cx.font = "bold 16px Trebuchet MS"; cx.textAlign="left";
+  cx.fillText("NoahWorld 💎 " + GAME.score, 10, ph-8);
+  GAME.photos.push(c.toDataURL("image/jpeg", 0.82));
+}
+
+// =============================================================================
+//  RENDER
+// =============================================================================
+function render(dt) {
+  ctx.save();
+  // screen shake
+  if (GAME.shake > 0) {
+    const s = GAME.shake * 14;
+    ctx.translate((Math.random()-0.5)*s, (Math.random()-0.5)*s);
+  }
+
+  // 1) webcam (espelhada, cover) — o Noah se vê na caverna
+  drawWebcam();
+
+  // 2) atmosfera de caverna por cima
+  drawCaveAtmosphere(dt);
+
+  // conteúdo de jogo
+  if (GAME.state === "playing" || GAME.state === "count") {
+    drawEmeralds();
+    drawObstacles();
+    drawCart();
+    drawHands();
+    drawParticles();
+    if (GAME.state === "playing") drawHUD();
+  } else {
+    drawParticles();
+    drawHands(true);
+  }
+
+  // flash (foto/coleta)
+  if (GAME.flash > 0) {
+    ctx.fillStyle = `rgba(255,255,255,${GAME.flash*0.7})`;
+    ctx.fillRect(-40,-40,W+80,H+80);
+  }
+  ctx.restore();
+}
+
+function drawWebcam() {
+  if (!video.videoWidth) { ctx.fillStyle = "#04121a"; ctx.fillRect(0,0,W,H); return; }
+  const f = coverFit();
+  ctx.save();
+  ctx.translate(W, 0); ctx.scale(-1, 1);            // espelha
+  ctx.drawImage(video, W - (f.ox + f.dw), f.oy, f.dw, f.dh);
+  ctx.restore();
+}
+
+function drawCaveAtmosphere(dt) {
+  // escurece bordas + névoa verde-água pra virar "caverna"
+  const g = ctx.createRadialGradient(W/2, H*0.42, H*0.2, W/2, H*0.5, H*0.85);
+  g.addColorStop(0, "rgba(6,30,34,0)");
+  g.addColorStop(0.7, "rgba(4,22,28,0.35)");
+  g.addColorStop(1, "rgba(1,10,14,0.92)");
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+
+  // vinheta lateral tipo paredes de rocha
+  const lg = ctx.createLinearGradient(0,0,W,0);
+  lg.addColorStop(0, "rgba(2,14,16,0.85)");
+  lg.addColorStop(0.14, "rgba(2,14,16,0)");
+  lg.addColorStop(0.86, "rgba(2,14,16,0)");
+  lg.addColorStop(1, "rgba(2,14,16,0.85)");
+  ctx.fillStyle = lg; ctx.fillRect(0,0,W,H);
+
+  // brilho no topo (entrada da caverna)
+  const tg = ctx.createLinearGradient(0,0,0,H*0.35);
+  tg.addColorStop(0, "rgba(53,224,106,0.10)");
+  tg.addColorStop(1, "rgba(53,224,106,0)");
+  ctx.fillStyle = tg; ctx.fillRect(0,0,W,H*0.35);
+
+  // partículas de luz flutuando
+  for (const fl of GAME.floaties) {
+    fl.y -= fl.sp * dt; fl.a += dt;
+    if (fl.y < -5) { fl.y = H + 5; fl.x = Math.random()*W; }
+    const alpha = 0.25 + 0.35 * (0.5 + 0.5*Math.sin(fl.a));
+    ctx.fillStyle = `rgba(150,255,210,${alpha})`;
+    ctx.beginPath(); ctx.arc(fl.x, fl.y, fl.r, 0, 7); ctx.fill();
+  }
+}
+
+function drawEmerald(x, y, size, hue, glow=1) {
+  ctx.save();
+  ctx.translate(x, y);
+  // brilho
+  const gr = ctx.createRadialGradient(0,0,2,0,0,size*1.4);
+  gr.addColorStop(0, `hsla(${hue},95%,75%,${0.55*glow})`);
+  gr.addColorStop(1, `hsla(${hue},95%,50%,0)`);
+  ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(0,0,size*1.4,0,7); ctx.fill();
+  // gema (losango facetado)
+  const s = size;
+  ctx.beginPath();
+  ctx.moveTo(0, -s); ctx.lineTo(s*0.75, -s*0.15); ctx.lineTo(s*0.45, s);
+  ctx.lineTo(-s*0.45, s); ctx.lineTo(-s*0.75, -s*0.15); ctx.closePath();
+  const gg = ctx.createLinearGradient(-s, -s, s, s);
+  gg.addColorStop(0, `hsl(${hue},90%,80%)`);
+  gg.addColorStop(0.5, `hsl(${hue},90%,52%)`);
+  gg.addColorStop(1, `hsl(${hue+15},90%,38%)`);
+  ctx.fillStyle = gg; ctx.fill();
+  ctx.strokeStyle = `hsl(${hue},90%,88%)`; ctx.lineWidth = Math.max(1,s*0.05); ctx.stroke();
+  // facetas
+  ctx.strokeStyle = `hsla(${hue},90%,95%,0.7)`; ctx.lineWidth = Math.max(1,s*0.04);
+  ctx.beginPath(); ctx.moveTo(0,-s); ctx.lineTo(0,s);
+  ctx.moveTo(-s*0.75,-s*0.15); ctx.lineTo(s*0.75,-s*0.15); ctx.stroke();
+  // reflexo
+  ctx.fillStyle = "rgba(255,255,255,.8)";
+  ctx.beginPath(); ctx.ellipse(-s*0.2,-s*0.35,s*0.12,s*0.22,0,0,7); ctx.fill();
+  ctx.restore();
+}
+function drawEmeralds() {
+  const list = [...GAME.emeralds].sort((a,b)=>a.z-b.z);
+  for (const e of list) {
+    if (e.collected) continue;
+    const s = emeraldScreen(e);
+    ctx.globalAlpha = Math.min(1, e.z*3);
+    drawEmerald(s.x, s.y, s.size, e.hue, Math.min(1, e.z*1.5));
+    ctx.globalAlpha = 1;
+  }
+}
+
+function drawObstacles() {
+  for (const o of GAME.obstacles) {
+    if (o.resolved) continue;
+    const z = o.z;
+    const scale = 0.3 + z*1.4;
+    if (o.type === "duck") {
+      // estalactite descendo do topo
+      const x = W*0.5, topH = (H*0.16)*scale;
+      ctx.fillStyle = `rgba(40,60,64,${Math.min(0.95,z*1.4)})`;
+      ctx.strokeStyle = "rgba(150,220,230,.5)"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(x-70*scale,0); ctx.lineTo(x+70*scale,0); ctx.lineTo(x, topH); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      // ícone
+      if (z>0.5){ ctx.font=`bold ${40*scale}px sans-serif`; ctx.textAlign="center"; ctx.fillText("🦆", x, topH+40*scale); }
+    } else {
+      // pedra subindo de baixo
+      const x = W*0.5, y = H - (H*0.14)*scale*0.5;
+      ctx.fillStyle = `rgba(60,50,40,${Math.min(0.95,z*1.4)})`;
+      ctx.strokeStyle = "rgba(210,180,140,.5)"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(x, H, 120*scale, 70*scale, 0, Math.PI, 0); ctx.fill(); ctx.stroke();
+      if (z>0.5){ ctx.font=`bold ${40*scale}px sans-serif`; ctx.textAlign="center"; ctx.fillText("🦘", x, H-70*scale); }
+    }
+  }
+}
+
+function drawCart() {
+  // carrinho de madeira na base central
+  const cw = Math.min(W*0.5, 460), ch = cw*0.28;
+  const x = W/2 - cw/2, y = H - ch*0.92;
+  ctx.save();
+  // rodas
+  ctx.fillStyle = "#2a1a0e";
+  for (const wx of [x+cw*0.22, x+cw*0.78]) {
+    ctx.beginPath(); ctx.arc(wx, y+ch*0.98, ch*0.24, 0, 7); ctx.fill();
+    ctx.fillStyle = "#5a3a1c"; ctx.beginPath(); ctx.arc(wx, y+ch*0.98, ch*0.11, 0, 7); ctx.fill();
+    ctx.fillStyle = "#2a1a0e";
+  }
+  // corpo
+  const g = ctx.createLinearGradient(0,y,0,y+ch);
+  g.addColorStop(0,"#8a5a2c"); g.addColorStop(1,"#5a3618");
+  ctx.fillStyle = g;
+  roundRect(x, y, cw, ch*0.8, 14); ctx.fill();
+  // ripas
+  ctx.strokeStyle = "rgba(0,0,0,.3)"; ctx.lineWidth = 3;
+  for (let i=1;i<6;i++){ const lx = x+cw*i/6; ctx.beginPath(); ctx.moveTo(lx,y+4); ctx.lineTo(lx,y+ch*0.8-4); ctx.stroke(); }
+  // borda superior
+  ctx.fillStyle="#a9743c"; roundRect(x-6,y-8,cw+12,16,8); ctx.fill();
+  ctx.restore();
+}
+
+function drawHands(idle=false) {
+  // rastro
+  for (const t of GAME.handTrail) {
+    ctx.fillStyle = `rgba(123,255,176,${t.life*0.4})`;
+    ctx.beginPath(); ctx.arc(t.x, t.y, 10*t.life+4, 0, 7); ctx.fill();
+  }
+  for (const which of ["L","R"]) {
+    const h = handScreen(which); if (!h) continue;
+    const g = ctx.createRadialGradient(h.x,h.y,2,h.x,h.y,34);
+    g.addColorStop(0,"rgba(255,255,255,.95)");
+    g.addColorStop(0.4,"rgba(123,255,176,.8)");
+    g.addColorStop(1,"rgba(53,224,106,0)");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(h.x,h.y,34,0,7); ctx.fill();
+    ctx.fillStyle="#eafff2"; ctx.beginPath(); ctx.arc(h.x,h.y,7,0,7); ctx.fill();
+  }
+  // esqueleto leve (ombros->cotovelos->pulsos) durante o jogo
+  if (lastLandmarks && !idle) {
+    const pairs = [[LM.lShoulder,LM.lElbow],[LM.lElbow,LM.lWrist],[LM.rShoulder,LM.rElbow],[LM.rElbow,LM.rWrist],[LM.lShoulder,LM.rShoulder]];
+    ctx.strokeStyle="rgba(123,255,176,.35)"; ctx.lineWidth=5; ctx.lineCap="round";
+    for (const [a,b] of pairs){ const A=lastLandmarks[a],B=lastLandmarks[b]; if(!A||!B||A.visibility<0.3||B.visibility<0.3)continue;
+      const p=toScreen(A.x,A.y),q=toScreen(B.x,B.y); ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(q.x,q.y); ctx.stroke(); }
+  }
+}
+
+function drawParticles() {
+  for (const p of GAME.particles) {
+    ctx.globalAlpha = Math.max(0, p.life);
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawHUD() {
+  // placar (esmeralda x N) no topo direito
+  ctx.save();
+  ctx.font = "bold 52px 'Baloo 2', Trebuchet MS, sans-serif"; ctx.textAlign = "right";
+  drawEmerald(W-150, 52, 26, 135, 1);
+  ctx.fillStyle = "#ffd23f"; ctx.strokeStyle="rgba(0,0,0,.5)"; ctx.lineWidth=6;
+  ctx.textBaseline="middle";
+  ctx.strokeText("×"+GAME.score, W-40, 56); ctx.fillText("×"+GAME.score, W-40, 56);
+
+  // tempo restante (barra no topo)
+  const tw = Math.min(W*0.5, 420), tx = W/2 - tw/2, ty = 22;
+  ctx.fillStyle="rgba(0,0,0,.4)"; roundRect(tx,ty,tw,16,8); ctx.fill();
+  const frac = GAME.timeLeft / GAME.duration;
+  const bg = ctx.createLinearGradient(tx,0,tx+tw,0); bg.addColorStop(0,"#35e06a"); bg.addColorStop(1,"#ffd23f");
+  ctx.fillStyle=bg; roundRect(tx,ty,tw*frac,16,8); ctx.fill();
+  ctx.fillStyle="#eafff2"; ctx.font="bold 16px Trebuchet MS"; ctx.textAlign="center"; ctx.textBaseline="middle";
+  ctx.fillText("⏱ "+Math.ceil(GAME.timeLeft)+"s", W/2, ty+8);
+
+  // medidor de velocidade (canto esquerdo)
+  ctx.textAlign="left"; ctx.textBaseline="alphabetic";
+  const spd = (GAME.speed - CFG.baseSpeed)/(CFG.maxSpeed - CFG.baseSpeed);
+  ctx.font="bold 22px Trebuchet MS"; ctx.fillStyle="#bff7ff";
+  ctx.fillText("🚗 " + ["🐢","🚶","🏃","⚡","🚀"][Math.min(4,Math.floor(spd*5))], 30, 50);
+
+  // corações de "perdidas"
+  for (let i=0;i<CFG.missLimit;i++){
+    ctx.font="26px sans-serif";
+    ctx.fillText(i < (CFG.missLimit-GAME.missStreak) ? "💚":"🖤", 30 + i*34, 88);
+  }
+
+  // banner central de incentivo
+  if (GAME.banner) {
+    const a = Math.min(1, GAME.banner.t*1.5);
+    ctx.globalAlpha = a;
+    ctx.font = "bold 46px 'Baloo 2', Trebuchet MS, sans-serif"; ctx.textAlign="center";
+    ctx.lineWidth=8; ctx.strokeStyle="rgba(0,0,0,.6)";
+    ctx.fillStyle=GAME.banner.color;
+    const yy = H*0.2 + (1-a)*20;
+    ctx.strokeText(GAME.banner.text, W/2, yy); ctx.fillText(GAME.banner.text, W/2, yy);
+    ctx.globalAlpha=1;
+  }
+  ctx.restore();
+}
+
+function roundRect(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+
+// =============================================================================
+//  FLOW
+// =============================================================================
+function beginCountdown() {
+  audio(); sfx.count();
+  GAME.duration = menuDur;
+  resetGame();
+  countN = 3; countT = 0; baselineShoulderY = null;
+  $("countNum").textContent = "3";
+  showScreen("count");
+  GAME.state = "count";
+}
+function startPlaying() {
+  showScreen(null); // esconde tudo, só canvas
+  for (const k in screens) screens[k].classList.add("hidden");
+  GAME.state = "playing";
+  lastT = performance.now();
+}
+function endGame() {
+  GAME.state = "over";
+  sfx.win();
+  $("finalScore").textContent = GAME.score;
+  const msgs = GAME.score >= 30 ? "Você é um mestre das esmeraldas! 👑💎"
+             : GAME.score >= 15 ? "Que explorador incrível! 🌟"
+             : "Boa aventura, Noah! Bora de novo? 💚";
+  $("finalMsg").textContent = msgs;
+  // galeria
+  const gal = $("gallery"); gal.innerHTML = "";
+  if (GAME.photos.length === 0) {
+    gal.innerHTML = '<div class="hint" style="grid-column:1/-1">As fotos aparecem aqui na próxima aventura! 📸</div>';
+  }
+  GAME.photos.forEach((src, i) => {
+    const a = document.createElement("a");
+    a.href = src; a.download = `noahworld-${i+1}.jpg`;
+    const img = document.createElement("img");
+    img.src = src; img.style.setProperty("--r", (Math.random()*8-4)+"deg");
+    a.appendChild(img); gal.appendChild(a);
+  });
+  showScreen("over");
+}
+
+// salvar todas as fotos
+$("btnSaveAll").addEventListener("click", () => {
+  GAME.photos.forEach((src, i) => {
+    const a = document.createElement("a"); a.href = src; a.download = `noahworld-${i+1}.jpg`;
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+});
+// clique também funciona nos botões (pra pais/mouse)
+$("btnStart").addEventListener("click", () => { if (GAME.state==="menu") beginCountdown(); });
+$("btnAgain").addEventListener("click", () => { if (GAME.state==="over"){ showScreen("menu"); GAME.state="menu"; }});
+document.querySelectorAll("#durRow .card").forEach(c => c.addEventListener("click", () => {
+  menuDur = parseInt(c.dataset.dur);
+  document.querySelectorAll("#durRow .card").forEach(x=>x.classList.toggle("sel", x===c));
+}));
+
+// =============================================================================
+//  BOOT
+// =============================================================================
+async function boot() {
+  showScreen("load");
+  try {
+    await initPose(m => $("loadMsg").textContent = m);
+  } catch (e) {
+    $("loadMsg").innerHTML = '<span class="err">Não consegui carregar o rastreador. Confira a internet e recarregue a página. 🌐</span>';
+    return;
+  }
+  // modo demo: pula a câmera e vai direto pro menu
+  if (DEMO) { GAME.state = "menu"; showScreen("menu"); requestAnimationFrame(tick); return; }
+
+  // pedir câmera
+  showScreen("perm");
+  const tryCam = async () => {
+    $("permMsg").textContent = "Ligando a câmera… 🎥";
+    try {
+      await startCamera();
+      $("miniCam").style.display = "none";
+      GAME.state = "menu"; showScreen("menu");
+    } catch (e) {
+      $("permMsg").innerHTML = '<span class="err">Não consegui acessar a webcam.</span><br/>Verifique a permissão da câmera no navegador e tente de novo. 📷';
+    }
+  };
+  $("btnPerm").addEventListener("click", tryCam);
+  requestAnimationFrame(tick);
+}
+
+// Hooks de teste/pré-visualização — ativos só no modo demo (?demo=1)
+if (DEMO) {
+  window.__nw = {
+    end: () => endGame(),
+    snap: () => takePhoto(),
+    setTime: (s) => { GAME.timeLeft = s; },
+  };
+}
+
+boot();
+</script>
+</body>
+</html>
